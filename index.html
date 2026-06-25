@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>서울스팟 빙고 · 63 스카이워크</title>
+<style>
+  :root{
+    --bg:#0b1f3a;
+    --bg2:#13315c;
+    --gold:#f4c430;
+    --accent:#4cc9f0;
+    --done:#2ecc71;
+    --card:#ffffff;
+    --text:#1a2233;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;
+    font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+    background:linear-gradient(160deg,var(--bg),var(--bg2));
+    color:#fff;
+    min-height:100vh;
+    padding:16px;
+  }
+  header{text-align:center;margin-bottom:14px;}
+  header .badge{
+    display:inline-block;background:var(--gold);color:#0b1f3a;
+    font-weight:800;font-size:12px;padding:4px 12px;border-radius:999px;
+    letter-spacing:1px;
+  }
+  header h1{margin:8px 0 2px;font-size:24px;letter-spacing:-.5px;}
+  header p{margin:0;font-size:13px;color:#bcd3f0;}
+
+  .team{
+    display:flex;gap:8px;align-items:center;justify-content:center;
+    margin:10px 0 4px;
+  }
+  .team input{
+    background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);
+    color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;width:170px;
+    text-align:center;
+  }
+  .team input::placeholder{color:#a9c2e0;}
+
+  .status{
+    text-align:center;font-size:14px;margin:8px 0 14px;color:#cfe3ff;
+  }
+  .status b{color:var(--gold);font-size:18px;}
+  .bingo-flag{
+    display:none;margin:6px auto 0;background:var(--done);color:#04341a;
+    font-weight:800;padding:6px 16px;border-radius:999px;width:max-content;
+    animation:pop .4s ease;
+  }
+  .bingo-flag.show{display:block;}
+  @keyframes pop{0%{transform:scale(.6);opacity:0;}100%{transform:scale(1);opacity:1;}}
+
+  .grid{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
+    max-width:460px;margin:0 auto;
+  }
+  .cell{
+    position:relative;aspect-ratio:1/1;border-radius:14px;overflow:hidden;
+    background:var(--card);color:var(--text);cursor:pointer;
+    box-shadow:0 4px 14px rgba(0,0,0,.3);border:2px solid transparent;
+    display:flex;flex-direction:column;
+    transition:transform .12s ease;
+  }
+  .cell:active{transform:scale(.96);}
+  .cell.done{border-color:var(--done);}
+  .cell.free{background:linear-gradient(135deg,#fff5d6,#ffe9a8);}
+  .cell .num{
+    position:absolute;top:6px;left:8px;font-size:12px;font-weight:800;
+    color:var(--bg);background:var(--gold);border-radius:6px;
+    padding:1px 6px;z-index:3;
+  }
+  .cell .label{
+    flex:1;display:flex;align-items:center;justify-content:center;
+    text-align:center;padding:8px 6px;font-size:14px;font-weight:700;
+    line-height:1.25;z-index:2;
+  }
+  .cell .sub{font-size:11px;font-weight:500;color:#5a6b85;margin-top:2px;}
+  .cell img{
+    position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;
+  }
+  .cell.done .label{display:none;}
+  .cell .check{
+    position:absolute;bottom:6px;right:6px;z-index:3;
+    background:var(--done);color:#fff;width:24px;height:24px;border-radius:50%;
+    display:none;align-items:center;justify-content:center;font-size:15px;
+    box-shadow:0 2px 6px rgba(0,0,0,.4);
+  }
+  .cell.done .check{display:flex;}
+  .cell .retake{
+    position:absolute;bottom:6px;left:6px;z-index:3;display:none;
+    background:rgba(0,0,0,.55);color:#fff;font-size:10px;padding:3px 7px;
+    border-radius:8px;font-weight:600;
+  }
+  .cell.done .retake{display:block;}
+
+  .footer{text-align:center;margin:18px 0 6px;}
+  .reset{
+    background:transparent;border:1px solid rgba(255,255,255,.3);color:#cfe3ff;
+    padding:8px 18px;border-radius:10px;font-size:13px;cursor:pointer;
+  }
+  .hint{font-size:12px;color:#9fb8d6;text-align:center;margin-top:10px;line-height:1.5;}
+
+  /* 사진 미리보기 모달 */
+  .modal{
+    position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;
+    display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px;
+  }
+  .modal.show{display:flex;}
+  .modal img{max-width:100%;max-height:70vh;border-radius:12px;}
+  .modal .m-title{font-size:16px;font-weight:700;margin-bottom:12px;}
+  .modal .m-btns{display:flex;gap:10px;margin-top:16px;}
+  .modal button{
+    border:none;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:700;cursor:pointer;
+  }
+  .modal .close{background:#fff;color:#1a2233;}
+  .modal .del{background:#ff6b6b;color:#fff;}
+</style>
+</head>
+<body>
+  <header>
+    <span class="badge">63 SKYWALK · TEAM MISSION</span>
+    <h1>🗼 서울스팟 빙고</h1>
+    <p>명소를 발견하면 사진을 찍어 칸을 채우세요!</p>
+  </header>
+
+  <div class="team">
+    <input id="teamName" type="text" placeholder="우리 조 이름 입력 ✏️" maxlength="20">
+  </div>
+
+  <div class="status">
+    채운 칸 <b id="doneCount">0</b> / 9 · 완성 빙고줄 <b id="lineCount">0</b>
+    <div class="bingo-flag" id="bingoFlag">🎉 BINGO! 🎉</div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="footer">
+    <button class="reset" id="resetBtn">🔄 전체 초기화</button>
+  </div>
+  <p class="hint">
+    칸을 누르면 카메라가 열립니다 📸 · 진행 상황은 이 기기에 자동 저장돼요.<br>
+    FREE 칸은 조 단체 셀카로 채워주세요!
+  </p>
+
+  <!-- 숨겨진 카메라 입력 -->
+  <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none">
+
+  <!-- 미리보기 모달 -->
+  <div class="modal" id="modal">
+    <div class="m-title" id="modalTitle"></div>
+    <img id="modalImg" src="" alt="">
+    <div class="m-btns">
+      <button class="del" id="modalDel">🗑 사진 삭제</button>
+      <button class="close" id="modalClose">닫기</button>
+    </div>
+  </div>
+
+<script>
+const SPOTS = [
+  {name:"N서울타워"},
+  {name:"롯데월드타워"},
+  {name:"국회의사당"},
+  {name:"한강철교"},
+  {name:"FREE", sub:"내부에서 조 단체 셀카", free:true},
+  {name:"마포대교"},
+  {name:"노량진수산시장"},
+  {name:"원효대교"},
+  {name:"FREE", sub:"외부에서 조 단체 셀카", free:true},
+];
+
+const STORE_KEY = "seoulSpotBingo_v1";
+let state = loadState();
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return {team:"", photos:Array(9).fill(null)};
+}
+function saveState(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){
+    alert("저장 공간이 부족합니다. 일부 사진을 삭제해 주세요.");
+  }
+}
+
+const grid = document.getElementById('grid');
+const cameraInput = document.getElementById('cameraInput');
+const teamInput = document.getElementById('teamName');
+let activeIndex = null;
+
+teamInput.value = state.team || "";
+teamInput.addEventListener('input', ()=>{ state.team = teamInput.value; saveState(); });
+
+function buildGrid(){
+  grid.innerHTML = "";
+  SPOTS.forEach((spot, i)=>{
+    const cell = document.createElement('div');
+    cell.className = "cell" + (spot.free ? " free":"") + (state.photos[i] ? " done":"");
+    cell.dataset.index = i;
+
+    const num = document.createElement('span');
+    num.className = "num"; num.textContent = (i+1);
+    cell.appendChild(num);
+
+    const label = document.createElement('div');
+    label.className = "label";
+    label.innerHTML = `<div>${spot.name}${spot.sub?`<div class="sub">${spot.sub}</div>`:""}</div>`;
+    cell.appendChild(label);
+
+    if(state.photos[i]){
+      const img = document.createElement('img');
+      img.src = state.photos[i];
+      cell.appendChild(img);
+    }
+
+    const check = document.createElement('div');
+    check.className = "check"; check.textContent = "✓";
+    cell.appendChild(check);
+
+    const retake = document.createElement('div');
+    retake.className = "retake"; retake.textContent = "사진보기";
+    cell.appendChild(retake);
+
+    cell.addEventListener('click', ()=> onCellClick(i));
+    grid.appendChild(cell);
+  });
+  updateStatus();
+}
+
+function onCellClick(i){
+  activeIndex = i;
+  if(state.photos[i]){
+    openModal(i);
+  }else{
+    cameraInput.value = "";
+    cameraInput.click();
+  }
+}
+
+cameraInput.addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file || activeIndex===null) return;
+  resizeImage(file, 900, (dataUrl)=>{
+    state.photos[activeIndex] = dataUrl;
+    saveState();
+    buildGrid();
+  });
+});
+
+// 사진 리사이즈(저장공간 절약)
+function resizeImage(file, maxSize, cb){
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      let {width, height} = img;
+      if(width>height && width>maxSize){ height*=maxSize/width; width=maxSize; }
+      else if(height>maxSize){ width*=maxSize/height; height=maxSize; }
+      const canvas = document.createElement('canvas');
+      canvas.width=width; canvas.height=height;
+      canvas.getContext('2d').drawImage(img,0,0,width,height);
+      cb(canvas.toDataURL('image/jpeg', 0.75));
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// 모달
+const modal = document.getElementById('modal');
+const modalImg = document.getElementById('modalImg');
+const modalTitle = document.getElementById('modalTitle');
+function openModal(i){
+  modalTitle.textContent = `${i+1}. ${SPOTS[i].name}`;
+  modalImg.src = state.photos[i];
+  modal.classList.add('show');
+}
+document.getElementById('modalClose').addEventListener('click', ()=> modal.classList.remove('show'));
+document.getElementById('modalDel').addEventListener('click', ()=>{
+  if(activeIndex!==null){
+    state.photos[activeIndex] = null;
+    saveState();
+    buildGrid();
+  }
+  modal.classList.remove('show');
+});
+modal.addEventListener('click',(e)=>{ if(e.target===modal) modal.classList.remove('show'); });
+
+// 빙고 줄 계산
+const LINES = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+function countLines(){
+  let n=0;
+  for(const line of LINES){
+    if(line.every(idx=> state.photos[idx])) n++;
+  }
+  return n;
+}
+function updateStatus(){
+  const done = state.photos.filter(Boolean).length;
+  const lines = countLines();
+  document.getElementById('doneCount').textContent = done;
+  document.getElementById('lineCount').textContent = lines;
+  document.getElementById('bingoFlag').classList.toggle('show', lines>0);
+}
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  if(confirm("모든 사진과 진행 상황을 초기화할까요?")){
+    state = {team:teamInput.value, photos:Array(9).fill(null)};
+    saveState();
+    buildGrid();
+  }
+});
+
+buildGrid();
+</script>
+</body>
+</html>
