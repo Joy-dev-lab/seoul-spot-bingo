@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>관리자 · 서울스팟 빙고 결과</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+  *{box-sizing:border-box;}
+  body{
+    margin:0;font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+    background:linear-gradient(160deg,#0b1f3a,#13315c);color:#fff;min-height:100vh;padding:18px;
+  }
+  header{text-align:center;margin-bottom:16px;}
+  header h1{margin:4px 0;font-size:22px;}
+  header .badge{background:#f4c430;color:#0b1f3a;font-weight:800;font-size:12px;
+    padding:4px 12px;border-radius:999px;}
+  .summary{text-align:center;color:#cfe3ff;font-size:14px;margin-bottom:18px;}
+  .summary b{color:#f4c430;}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;max-width:1100px;margin:0 auto;}
+  .card{background:#fff;color:#1a2233;border-radius:16px;padding:14px;box-shadow:0 6px 18px rgba(0,0,0,.3);}
+  .card .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+  .card .tname{font-size:18px;font-weight:800;}
+  .card .time{font-size:12px;color:#5a6b85;text-align:right;}
+  .card .stat{display:inline-block;background:#eef3fb;color:#0b1f3a;font-size:12px;font-weight:700;
+    padding:2px 8px;border-radius:8px;margin-top:4px;}
+  .card .stat.bingo{background:#2ecc71;color:#fff;}
+  .mini{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:10px;}
+  .mini .m{aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:#f0f0f0;position:relative;
+    display:flex;align-items:center;justify-content:center;font-size:9px;color:#aaa;text-align:center;cursor:pointer;}
+  .mini .m img{width:100%;height:100%;object-fit:cover;}
+  .mini .m .n{position:absolute;top:1px;left:2px;font-size:9px;font-weight:800;color:#0b1f3a;
+    background:#f4c430;border-radius:4px;padding:0 3px;}
+  .empty{text-align:center;color:#9fb8d6;margin-top:40px;}
+  .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;}
+  .lightbox.show{display:flex;}
+  .lightbox img{max-width:100%;max-height:90vh;border-radius:12px;}
+  .refresh{position:fixed;bottom:16px;right:16px;background:#f4c430;color:#0b1f3a;border:none;
+    border-radius:50%;width:54px;height:54px;font-size:22px;box-shadow:0 4px 12px rgba(0,0,0,.4);cursor:pointer;}
+  .gate{max-width:320px;margin:60px auto;background:#fff;color:#1a2233;border-radius:16px;padding:24px;text-align:center;}
+  .gate input{width:100%;padding:12px;border-radius:10px;border:1px solid #ccd;font-size:16px;margin:12px 0;text-align:center;}
+  .gate button{width:100%;padding:12px;border:none;border-radius:10px;background:#0b1f3a;color:#fff;font-weight:700;font-size:15px;cursor:pointer;}
+  .labels{display:none;}
+</style>
+</head>
+<body>
+  <div id="gate" class="gate">
+    <div style="font-size:32px">🔒</div>
+    <div style="font-weight:800;font-size:18px;margin-top:6px">관리자 확인</div>
+    <input id="pw" type="password" placeholder="암호 입력" autocomplete="off">
+    <button id="enter">입장</button>
+  </div>
+
+  <div id="app" style="display:none">
+    <header>
+      <span class="badge">63 SKYWALK · ADMIN</span>
+      <h1>🗼 서울스팟 빙고 제출 현황</h1>
+    </header>
+    <div class="summary" id="summary">불러오는 중...</div>
+    <div class="cards" id="cards"></div>
+    <div class="empty" id="empty" style="display:none">아직 제출한 조가 없습니다.</div>
+  </div>
+
+  <button class="refresh" id="refresh" style="display:none" title="새로고침">🔄</button>
+  <div class="lightbox" id="lightbox"><img id="lbImg" src="" alt=""></div>
+
+<script>
+const SPOT_NAMES = ["N서울타워","롯데월드타워","국회의사당","한강철교","FREE(내부셀카)","마포대교","노량진수산시장","원효대교","FREE(외부셀카)"];
+const ADMIN_PW = "skywalk63"; // 관리자 암호
+
+const gate = document.getElementById('gate');
+const app = document.getElementById('app');
+function unlock(){
+  gate.style.display='none'; app.style.display='block';
+  document.getElementById('refresh').style.display='block';
+  listen();
+}
+document.getElementById('enter').addEventListener('click', tryPw);
+document.getElementById('pw').addEventListener('keydown', e=>{ if(e.key==='Enter') tryPw(); });
+function tryPw(){
+  if(document.getElementById('pw').value === ADMIN_PW){ sessionStorage.setItem('adm','1'); unlock(); }
+  else alert("암호가 틀렸습니다.");
+}
+if(sessionStorage.getItem('adm')==='1') unlock();
+
+function fmtTime(ts){
+  if(!ts) return "-";
+  const d = ts.toDate ? ts.toDate() : new Date(ts);
+  const p = n=> String(n).padStart(2,'0');
+  return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+const cardsEl = document.getElementById('cards');
+const summaryEl = document.getElementById('summary');
+const emptyEl = document.getElementById('empty');
+
+function render(docs){
+  cardsEl.innerHTML='';
+  if(docs.length===0){ emptyEl.style.display='block'; summaryEl.textContent='제출 0개'; return; }
+  emptyEl.style.display='none';
+  let bingoCount=0;
+  docs.forEach(d=>{
+    const data=d.data();
+    if((data.lineCount||0)>0) bingoCount++;
+    const card=document.createElement('div'); card.className='card';
+    const bingo = (data.lineCount||0)>0;
+    let mini='';
+    (data.photos||[]).forEach((p,i)=>{
+      mini += `<div class="m" ${p?`data-img="${i}"`:''}>`+
+              `<span class="n">${i+1}</span>`+
+              (p?`<img src="${p}" data-team="${d.id}" data-idx="${i}">`:`${SPOT_NAMES[i]}`)+
+              `</div>`;
+    });
+    card.innerHTML =
+      `<div class="top">
+        <div>
+          <div class="tname">${escapeHtml(data.team||d.id)}</div>
+          <span class="stat ${bingo?'bingo':''}">채움 ${data.doneCount||0}/9 · 빙고 ${data.lineCount||0}줄</span>
+        </div>
+        <div class="time">제출시각<br><b>${fmtTime(data.submittedAt)}</b></div>
+      </div>
+      <div class="mini">${mini}</div>`;
+    cardsEl.appendChild(card);
+  });
+  summaryEl.innerHTML = `총 <b>${docs.length}</b>개 조 제출 · 빙고 완성 <b>${bingoCount}</b>개 조`;
+  // 썸네일 클릭 → 확대
+  cardsEl.querySelectorAll('.mini img').forEach(img=>{
+    img.addEventListener('click', ()=>{
+      document.getElementById('lbImg').src = img.src;
+      document.getElementById('lightbox').classList.add('show');
+    });
+  });
+}
+function escapeHtml(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+document.getElementById('lightbox').addEventListener('click', e=>{
+  e.currentTarget.classList.remove('show');
+});
+
+let unsub=null;
+function listen(){
+  if(unsub) unsub();
+  unsub = db.collection('submissions').orderBy('submittedAt','desc')
+    .onSnapshot(snap=>{
+      render(snap.docs);
+    }, err=>{
+      summaryEl.textContent = "불러오기 오류: "+err.message;
+    });
+}
+document.getElementById('refresh').addEventListener('click', ()=>location.reload());
+</script>
+</body>
+</html>

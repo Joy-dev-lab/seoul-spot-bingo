@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>서울스팟 빙고 · 63 스카이워크</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
 <style>
   :root{
     --bg:#0b1f3a;
@@ -99,6 +102,16 @@
   .cell.done .retake{display:block;}
 
   .footer{text-align:center;margin:18px 0 6px;}
+  .submit{
+    display:block;width:100%;max-width:460px;margin:0 auto 12px;
+    background:linear-gradient(135deg,#f4c430,#ffb300);color:#0b1f3a;
+    border:none;padding:16px;border-radius:14px;font-size:18px;font-weight:800;
+    cursor:pointer;box-shadow:0 6px 18px rgba(244,196,48,.4);
+  }
+  .submit:active{transform:scale(.98);}
+  .submit:disabled{opacity:.6;cursor:default;}
+  .submit-msg{font-size:13px;margin:0 0 14px;min-height:18px;color:#9fffb0;font-weight:600;}
+  .submit-msg.err{color:#ff9b9b;}
   .reset{
     background:transparent;border:1px solid rgba(255,255,255,.3);color:#cfe3ff;
     padding:8px 18px;border-radius:10px;font-size:13px;cursor:pointer;
@@ -140,6 +153,8 @@
   <div class="grid" id="grid"></div>
 
   <div class="footer">
+    <button class="submit" id="submitBtn">🚀 제출하기</button>
+    <div id="submitMsg" class="submit-msg"></div>
     <button class="reset" id="resetBtn">🔄 전체 초기화</button>
   </div>
   <p class="hint">
@@ -318,6 +333,70 @@ document.getElementById('resetBtn').addEventListener('click', ()=>{
     state = {team:teamInput.value, photos:Array(9).fill(null)};
     saveState();
     buildGrid();
+  }
+});
+
+// ===== 제출 =====
+const submitBtn = document.getElementById('submitBtn');
+const submitMsg = document.getElementById('submitMsg');
+
+function showMsg(text, isErr){
+  submitMsg.textContent = text;
+  submitMsg.classList.toggle('err', !!isErr);
+}
+
+// 업로드용 작은 썸네일(폰 저장본과 별개로 더 압축)
+function makeThumb(dataUrl, maxSize){
+  return new Promise((resolve)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      let {width,height}=img;
+      if(width>height && width>maxSize){ height*=maxSize/width; width=maxSize; }
+      else if(height>maxSize){ width*=maxSize/height; height=maxSize; }
+      const c=document.createElement('canvas');
+      c.width=width; c.height=height;
+      c.getContext('2d').drawImage(img,0,0,width,height);
+      resolve(c.toDataURL('image/jpeg',0.55));
+    };
+    img.src = dataUrl;
+  });
+}
+
+submitBtn.addEventListener('click', async ()=>{
+  const team = (teamInput.value||"").trim();
+  const done = state.photos.filter(Boolean).length;
+  const lines = countLines();
+
+  if(!team){ showMsg("먼저 조 이름을 입력해 주세요!", true); teamInput.focus(); return; }
+  if(done===0){ showMsg("사진을 한 장 이상 채운 뒤 제출해 주세요!", true); return; }
+
+  const ok = confirm(`'${team}' 조로 제출할까요?\n채운 칸 ${done}/9 · 완성 빙고줄 ${lines}\n\n제출 후에도 다시 제출하면 갱신됩니다.`);
+  if(!ok) return;
+
+  submitBtn.disabled = true;
+  showMsg("📤 사진 압축 중...", false);
+
+  try{
+    const thumbs = [];
+    for(let i=0;i<9;i++){
+      thumbs.push(state.photos[i] ? await makeThumb(state.photos[i], 420) : null);
+    }
+    showMsg("☁️ 업로드 중...", false);
+    const docId = team.replace(/[\/\.#\$\[\]]/g,'_');
+    await db.collection('submissions').doc(docId).set({
+      team: team,
+      doneCount: done,
+      lineCount: lines,
+      photos: thumbs,
+      submittedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    showMsg("✅ 제출 완료! 수고하셨습니다 🎉", false);
+    submitBtn.textContent = "✅ 제출됨 (다시 제출 가능)";
+    submitBtn.disabled = false;
+  }catch(e){
+    console.error(e);
+    showMsg("❌ 제출 실패: "+(e.message||e)+" — 네트워크 확인 후 다시 시도해 주세요.", true);
+    submitBtn.disabled = false;
   }
 });
 
